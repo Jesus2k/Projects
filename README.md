@@ -1,50 +1,79 @@
 # Análisis ML — Probabilidad plata ≥ $90 / $100 antes del 30-jul-2026
 
-**Fecha de corte:** 2026-05-22 · **Spot:** $75.89 · **Horizonte:** 49 días hábiles
+**Fecha de corte:** 2026-05-22 · **Spot SI=F:** $75.89 · **Horizonte:** 49 días hábiles
 
-## Pregunta
-¿Qué probabilidad hay de que la plata (SI=F) toque **$90** o **$100** antes del **30-jul-2026**?
+## Resultado final (ensemble, calibrado contra opciones)
 
-## Resultado
+| Métrica | P(toca $90) | P(toca $100) |
+|---|---:|---:|
+| **Ensemble final** (50% IV + 30% HAR + 20% GARCH + jumps) | **43.6%** | **21.2%** |
+| Validación: RND implícita del mercado (opciones SLV) | 39.3% | 18.5% |
+| Versión inicial (GARCH 60% solo, sin opciones) | 54.9% | 32.3% |
 
-| Escenario de drift | drift diario | P(toca $90) | P(toca $100) |
-|---|---:|---:|---:|
-| A · drift = 0 (neutral)         | 0 bp     | **52.2%** | **29.8%** |
-| B · drift histórico (~11%/y)    | +4.5 bp  | **54.9%** | **32.3%** |
-| C · ML shrunk 20%               | +22 bp   | 57.8% | 34.7% |
-| D · ML full (overfit, ignorar)  | +94 bp   | 67.9% | 43.9% |
+**Desglose probabilístico (suma 100%):**
+- No toca $90: **56.4%**
+- Toca $90 pero no $100: **22.4%**
+- Toca $100 (necesariamente también $90): **21.2%**
 
-**Respuesta defensible: ~53–55% para $90, ~30–32% para $100** (escenarios A/B).
+## Por qué cambió tanto vs la versión inicial
+1. **IV del mercado (48%) < RV histórica (60%)** — el mercado precia mean-reversion de vol después del squeeze de enero-2026 (plata tocó $121 intradía).
+2. **HAR-RV** (Corsi 2009) — vol revierte rápido a su media histórica, da 36% anualizado.
+3. **Ensemble ponderado** (IV 50% / HAR 30% / GARCH 20%) = 47% anualizado.
+4. **Jump-diffusion explícito** — Merton calibrado: 5 saltos/año, captura crash de enero (de $114 a $78 en un día).
+5. **Validación**: probabilidades implícitas de la chain de SLV (Aug-21 expiry) coinciden con el ensemble dentro de 4pp.
 
-## Por qué tan alto
-- Plata cotiza en máximos históricos ($76) con vol realizada ~60% anualizada.
-- $90 está a ~0.64σ del horizonte → para barrier hit, ~2× la prob. de close.
-- $100 está a ~1.04σ → cola gorda pero alcanzable.
+## Stack del modelo
 
-## Stack
-- **Drift**: ensemble XGBoost + LightGBM (78 features: técnicos + cross-asset + macro)
-  - OOS R² = **−0.09** → modelo NO captura alpha direccional → uso solo escenarios A/B como referencia.
-- **Volatilidad**: GJR-GARCH(1,1) Student-t en retornos diarios desde 2005.
-- **Innovaciones**: bootstrap de residuos estandarizados (kurtosis = 3.97).
-- **Simulación**: 200k trayectorias / escenario.
-- **Barrier hit**: corrección de Brownian Bridge para eventos intra-día.
+### Volatilidad (ensemble)
+- **GJR-GARCH(1,1) Student-t** sobre retornos diarios 2005–2026 → 60% ann
+- **HAR-RV** (Heterogeneous AR on Realized Vol, Corsi 2009) → 36% ann
+- **IV ATM** interpolada de SLV options Jul-17 / Aug-21 → 48% ann
+- **Skew positiva** del IV (45.8% @ 90% moneyness → 54.2% @ 120%) confirma cola gorda alcista
+- **Densidad neutral-riesgo** vía Breeden-Litzenberger (q(K) = e^(rT)·∂²C/∂K²)
 
-## TFT — descartado a propósito
-- yfinance da ~730 días horarios → poca data para transformer.
-- TFT brilla con covariables futuras conocidas; aquí la vol estocástica domina.
-- GBT + GARCH es el match natural para barrier probability con cola gorda.
+### Drift
+- **XGBoost + LightGBM** ensemble con 78 features (TA, cross-asset, macro)
+- Sample weights con decaimiento exponencial (half-life 750 días)
+- Purged k-fold time-series CV (gap = 6 días)
+- Multi-horizon target (5d return)
+- **R² OOS = −0.07** → modelo NO captura señal direccional → drift fijado en 0 (neutral)
 
-## Archivos
-- `01_download_data.py` — yfinance (diario + horario)
-- `02_features.py` — 78 features (TA + macro + cross-asset)
-- `03_train_and_simulate.py` — versión inicial con drift ML
-- `04_simulate_robust.py` — versión final con 4 escenarios de drift
-- `05_plots.py` — visualizaciones
-- `results/scenarios.json` — números completos
-- `results/analysis.png` — dashboard
+### Saltos
+- **Merton jump-diffusion** calibrado por threshold (4×MAD):
+  - λ = 0.0205/día (~5.2 saltos/año)
+  - Media salto = −2.5%, sd = 8.9%
 
-## Sensibilidades / caveats
-- GARCH puede sobreestimar vol persistente (sticky high). Si vol revierte a 35%, P(toca $90) cae a ~30%.
-- El modelo no incorpora COT / posicionamiento futuros (CFTC) ni flujos de ETF — fuentes no disponibles vía yfinance.
-- "On-chain" no aplica a plata física; el equivalente sería positioning + ETF flows.
-- No es asesoramiento financiero.
+### Innovaciones
+- Bootstrap empírico de residuos diff-only (sin jumps explícitos contamina)
+- Centrado y estandarizado
+
+### Simulación
+- **500.000 trayectorias** diarias por escenario
+- **Corrección Brownian Bridge** para barrier hit intra-día
+- 6 escenarios comparados (vol source × jumps × drift)
+
+### Régimen actual
+- Gaussian Mixture sobre log realized vol
+- 2 regímenes detectados: bajo 23.6% ann / alto 39% ann
+- **P(régimen alto hoy) = 96.6%** ← consistente con análisis
+
+## Archivos del análisis
+
+| Script | Función |
+|---|---|
+| `01_download_data.py` | yfinance: SI=F, SLV, GC=F, DXY, HG=F, ^VIX, ^TNX, ^TYX, PL=F, PA=F, CL=F |
+| `02_features.py` | 78 features: 14 técnicos + 32 cross-asset + ratios + lags |
+| `03_train_and_simulate.py` | Versión 1: ML drift + GARCH + MC |
+| `04_simulate_robust.py` | Versión 2: 4 escenarios de drift, robustez |
+| `06_options_iv.py` | Pull chain SLV, IV ATM, RND vía Breeden-Litzenberger |
+| `07_improved_models.py` | HAR-RV + Merton jumps + regime HMM + ML mejorado |
+| `08_final_ensemble.py` | Ensemble final + cross-validation vs RND |
+| `09_plots_final.py` | Dashboard final |
+| `results/final_ensemble.json` | Números finales |
+| `results/analysis_final.png` | Visualización final |
+
+## Caveats
+- La ratio SLV/SI no es constante. Normal ~0.92; durante el squeeze de ene-2026 cayó a 0.85 por tracking error de SLV. Para SI=F los thresholds se conservan pero la conversión a SLV introduce ~1pp de incertidumbre.
+- COT / CFTC positioning no incluido (sería mejora marginal — el IV ya refleja consenso).
+- Asume régimen "normal" sin catalizador macro mayor (Fed decision, geo-conflict, etc.).
+- **No es asesoramiento financiero.**
