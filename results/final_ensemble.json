@@ -1,0 +1,80 @@
+{
+  "as_of": "2026-05-22",
+  "spot": 75.89299774169922,
+  "target_date": "2026-07-30",
+  "horizon_bdays": 49,
+  "vol_weights": {
+    "IV": 0.5,
+    "HAR": 0.3,
+    "GARCH": 0.2
+  },
+  "ensemble_vol_avg_ann": 0.47038130224548197,
+  "cases": {
+    "1_GARCH_only_no_jumps": {
+      "vol_avg_ann": 0.6090662782625911,
+      "drift_daily": 0.0,
+      "with_jumps": false,
+      "P_touch_90": 0.522874,
+      "P_touch_100": 0.302396,
+      "q05": 48.7731458516518,
+      "q50": 75.94962215927742,
+      "q95": 118.06219469176125
+    },
+    "2_GARCH_with_jumps": {
+      "vol_avg_ann": 0.6090662782625911,
+      "drift_daily": 0.0,
+      "with_jumps": true,
+      "P_touch_90": 0.535374,
+      "P_touch_100": 0.318972,
+      "q05": 47.24504241081455,
+      "q50": 75.73654587440696,
+      "q95": 120.32391040189147
+    },
+    "3_HAR_with_jumps": {
+      "vol_avg_ann": 0.36331730144234026,
+      "drift_daily": 0.0,
+      "with_jumps": true,
+      "P_touch_90": 0.3273,
+      "P_touch_100": 0.117418,
+      "q05": 55.44806748886211,
+      "q50": 75.84116145786913,
+      "q95": 101.97784266801771
+    },
+    "4_IV_with_jumps": {
+      "vol_avg_ann": 0.4791457123205231,
+      "drift_daily": 0.0,
+      "with_jumps": true,
+      "P_touch_90": 0.43941,
+      "P_touch_100": 0.216056,
+      "q05": 51.5122791339711,
+      "q50": 75.72943416329191,
+      "q95": 110.0977851298441
+    },
+    "5_ENSEMBLE_with_jumps": {
+      "vol_avg_ann": 0.47038130224548197,
+      "drift_daily": 0.0,
+      "with_jumps": true,
+      "P_touch_90": 0.432692,
+      "P_touch_100": 0.20807,
+      "q05": 51.83649734282086,
+      "q50": 75.70731696814642,
+      "q95": 109.393101775951
+    },
+    "6_ENSEMBLE_jumps_drift_hist": {
+      "vol_avg_ann": 0.47038130224548197,
+      "drift_daily": 0.0004484606482750863,
+      "with_jumps": true,
+      "P_touch_90": 0.467178,
+      "P_touch_100": 0.235366,
+      "q05": 53.05154326866189,
+      "q50": 77.46619127439615,
+      "q95": 111.80227013264602
+    }
+  },
+  "FINAL_P_touch_90": 0.436051,
+  "FINAL_P_touch_100": 0.212063,
+  "market_consistent_P_touch_90": 0.43941,
+  "market_consistent_P_touch_100": 0.216056,
+  "rnd_implied_touch_90": 0.39325461136291584,
+  "rnd_implied_touch_100": 0.1854995189558114
+}
